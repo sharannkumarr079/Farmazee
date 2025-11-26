@@ -14,6 +14,9 @@ from schemes.models import GovernmentScheme
 from django.conf import settings
 import json
 from pathlib import Path
+import logging
+
+logger = logging.getLogger(__name__)
 
 def home(request):
     """Home page - shows landing page for non-logged in users, dashboard for logged in users"""
@@ -109,8 +112,11 @@ def contact(request):
     return render(request, 'core/contact.html', context)
 
 def login_view(request):
+ 
     """User login"""
+    logger.debug("login_view called with method=%s", request.method)
     if request.user.is_authenticated:
+        logger.debug("login_view: user already authenticated, redirecting to dashboard")
         return redirect('core:dashboard')
 
     form = AuthenticationForm(request=request, data=request.POST or None)
@@ -122,15 +128,20 @@ def login_view(request):
             field.widget.attrs['required'] = 'required'
         # Helpful placeholders
         if field_name == 'username' and 'placeholder' not in field.widget.attrs:
-            field.widget.attrs['placeholder'] = 'Username or Email'
+            field.widget.attrs['placeholder'] = 'Username'
         if field_name == 'password' and 'placeholder' not in field.widget.attrs:
             field.widget.attrs['placeholder'] = 'Password'
-    if request.method == 'POST' and form.is_valid():
-        user = form.get_user()
-        login(request, user)
-        messages.success(request, f'Welcome back, {user.get_short_name() or user.username}!')
-        next_url = request.POST.get('next') or request.GET.get('next')
-        return redirect(next_url or 'core:dashboard')
+    if request.method == 'POST':
+        logger.debug("login_view POST received. is_valid=%s", form.is_valid())
+        if form.is_valid():
+            user = form.get_user()
+            logger.debug("login_view: authentication success for user=%s", getattr(user, 'username', None))
+            login(request, user)
+            messages.success(request, f'Welcome back, {user.get_short_name() or user.username}!')
+            next_url = request.POST.get('next') or request.GET.get('next')
+            return redirect(next_url or 'core:dashboard')
+        else:
+            logger.warning("login_view: invalid form errors=%s", form.errors.as_json())
 
     context = {
         'form': form,
@@ -146,27 +157,35 @@ def logout_view(request):
 
 def signup(request):
     """User registration"""
+    logger.debug("signup called with method=%s", request.method)
     if request.user.is_authenticated:
+        logger.debug("signup: user already authenticated, redirecting to dashboard")
         return redirect('core:dashboard')
 
     if request.method == 'POST':
         form = CustomUserCreationForm(request.POST)
+        logger.debug("signup POST received. is_valid=%s", form.is_valid())
         if form.is_valid():
             user = form.save()
+            logger.debug("signup: created user=%s", user.username)
             UserProfile.objects.get_or_create(user=user)
 
             # Auto-login and redirect
             raw_password = form.cleaned_data.get('password1')
             auth_user = authenticate(request, username=user.username, password=raw_password)
             if auth_user is not None:
+                logger.debug("signup: auto-authenticated user=%s", auth_user.username)
                 login(request, auth_user)
             else:
                 # Fallback if multiple auth backends
+                logger.debug("signup: fallback login for user=%s", user.username)
                 login(request, user, backend=settings.AUTHENTICATION_BACKENDS[0])
 
             messages.success(request, f'Welcome to Farmazee, {user.first_name or user.username}!')
             next_param = request.POST.get('next') or request.GET.get('next')
             return redirect(next_param or 'core:dashboard')
+        else:
+            logger.warning("signup: form invalid errors=%s", form.errors.as_json())
         # If invalid, fall through to render form with errors
     else:
         form = CustomUserCreationForm()
@@ -182,6 +201,9 @@ def signup(request):
         'debug': settings.DEBUG,
     }
     return render(request, 'core/signup_simple.html', context)
+ 
+def register_view(request):
+    return signup(request)
 
 def about(request):
     """About page"""
