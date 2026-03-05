@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 🌾 Farmazee - Smart Farming Solutions
 
 ## 📚 **Documentation Hub - Start Here!**
@@ -294,3 +295,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 **Built with ❤️ for Indian Farmers**
 
 *Farmazee - Empowering Agriculture Through Technology*
+=======
+# Farmazee
+Farmazee – Smart Crop Management System that helps farmers monitor crops, manage farm activities, and use modern technology for better agricultural productivity.
+>>>>>>> 526ca1b848823b95eb03db612a821993b9388841
